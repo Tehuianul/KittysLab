@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kitty's Lab — Recipe Costing & Meal Pricing Studio</title>
+  <!-- Google Fonts: Quicksand for soft rounded headings & Plus Jakarta Sans for crisp numbers/body -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Quicksand"', 'sans-serif'],
+          },
+          colors: {
+            kitty: {
+              bg: '#FFF5F7',
+              soft: '#FFE4E9',
+              blush: '#FFD1DC',
+              pink: '#FFB7C5',
+              rose: '#FF8DA1',
+              deep: '#E86A82',
+              plum: '#3D2C35',
+              muted: '#6E5662',
+              border: '#F7D6DE',
+            }
+          },
+          boxShadow: {
+            'soft': '0 10px 30px -5px rgba(232, 106, 130, 0.12)',
+            'card': '0 4px 20px -2px rgba(61, 44, 53, 0.05)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #FFF5F7;
+      color: #3D2C35;
+      background-image:
+        radial-gradient(circle at 12% 15%, rgba(255, 183, 197, 0.25) 0%, transparent 35%),
+        radial-gradient(circle at 88% 85%, rgba(255, 209, 220, 0.35) 0%, transparent 40%);
+      min-height: 100vh;
+    }
+
+    /* Custom Range Slider for Profit Margin */
+    input[type="range"].kitty-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #FFE4E9;
+      outline: none;
+    }
+    input[type="range"].kitty-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FF8DA1;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(232, 106, 130, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"].kitty-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+      background: #E86A82;
+    }
+    input[type="range"].kitty-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FF8DA1;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(232, 106, 130, 0.45);
+      cursor: pointer;
+    }
+
+    /* Smooth scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FFF5F7;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #FFB7C5;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FF8DA1;
+    }
+
+    /* Easter Egg 3D Flip Title Styles */
+    .kitty-flip-scene {
+      perspective: 800px;
+      display: inline-block;
+    }
+    .kitty-flip-card {
+      position: relative;
+      display: inline-grid;
+      transform-style: preserve-3d;
+      transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer;
+      user-select: none;
+    }
+    .kitty-flip-card.is-flipped {
+      transform: rotateX(180deg);
+    }
+    .kitty-flip-face {
+      grid-area: 1 / 1;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .kitty-flip-back {
+      transform: rotateX(180deg);
+    }
+
+    @keyframes kitty-sparkle-float {
+      0% {
+        opacity: 0;
+        transform: translate(0, 4px) scale(0.5);
+      }
+      25% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--tx, 0px), var(--ty, -24px)) scale(1.15);
+      }
+    }
+    .kitty-sparkle-particle {
+      position: absolute;
+      pointer-events: none;
+      font-size: 13px;
+      line-height: 1;
+      animation: kitty-sparkle-float 1.4s ease-out forwards;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-kitty-pink selection:text-kitty-plum">
+
+  <!-- Toast Notification Banner (Replaces alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-kitty-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Brand Logo & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-kitty-soft to-kitty-pink flex items-center justify-center shadow-sm border border-kitty-border">
+          <!-- Minimalist Cat Ears + Chemistry Flask SVG -->
+          <svg class="w-7 h-7 text-kitty-plum" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Cat Ears -->
+            <path d="M10 13L8.5 6.5L14.5 10.5" fill="#FF8DA1" stroke="#3D2C35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M26 13L27.5 6.5L21.5 10.5" fill="#FF8DA1" stroke="#3D2C35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Flask Body -->
+            <path d="M15 10H21M16 10V14.5L9.5 25.5C8.6 27 9.7 29 11.5 29H24.5C26.3 29 27.4 27 26.5 25.5L20 14.5V10" fill="#FFFFFF" stroke="#3D2C35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Pink Potion Liquid -->
+            <path d="M11.6 23.5H24.4L26 26.2C26.4 26.9 25.9 27.8 25.1 27.8H10.9C10.1 27.8 9.6 26.9 10 26.2L11.6 23.5Z" fill="#FFB7C5"/>
+            <!-- Cute Kitty Face inside Flask -->
+            <circle cx="15.2" cy="20.5" r="1.1" fill="#3D2C35"/>
+            <circle cx="20.8" cy="20.5" r="1.1" fill="#3D2C35"/>
+            <path d="M17.2 21.8L18 22.5L18.8 21.8" stroke="#E86A82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Whiskers -->
+            <path d="M6.5 20.5H9.5M6.5 22.5H9.2" stroke="#3D2C35" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M26.5 20.5H29.5M26.8 22.5H29.5" stroke="#3D2C35" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <!-- Interactive 3D Flip Easter Egg Title -->
+            <div class="kitty-flip-scene relative" id="kitty-title-wrapper">
+              <div id="kitty-flip-card" class="kitty-flip-card" role="button" tabindex="0" aria-label="Kitty's Lab">
+                <h1 class="kitty-flip-face kitty-flip-front font-display text-xl sm:text-2xl font-bold tracking-tight text-kitty-plum">
+                  Kitty's Lab
+                </h1>
+                <span class="kitty-flip-face kitty-flip-back font-display text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-kitty-rose to-kitty-deep bg-clip-text text-transparent">
+                  Darys te iubeste&lt;3
+                </span>
+              </div>
+            </div>
+            <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-kitty-soft text-kitty-deep border border-kitty-pink/50">
+              Studio
+            </span>
+          </div>
+          <p data-i18n="appSubtitle" class="text-xs text-kitty-muted">Recipe Costing &amp; Meal Pricing Calculator</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Language Toggle (EN | RO), Currency Badge (RON / lei), Saved Menu Drawer Button, Export/Import -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Bilingual Toggle Pill (EN | RO) -->
+        <div class="inline-flex items-center bg-kitty-bg border border-kitty-border rounded-xl p-1" role="group" aria-label="Language Switcher">
+          <button type="button" data-lang-btn="en" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-kitty-rose text-white shadow-xs">
+            EN
+          </button>
+          <button type="button" data-lang-btn="ro" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-kitty-muted hover:text-kitty-plum">
+            RO
+          </button>
+        </div>
+
+        <!-- Romanian Currency Pill -->
+        <div class="hidden md:flex items-center gap-1.5 bg-kitty-bg border border-kitty-border rounded-xl px-3 py-1.5">
+          <span class="w-2 h-2 rounded-full bg-kitty-rose"></span>
+          <span class="text-xs font-bold text-kitty-plum">RON / lei</span>
+        </div>
+
+        <!-- Saved Menu Button -->
+        <button id="open-menu-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-kitty-soft hover:bg-kitty-blush text-kitty-plum font-semibold text-sm transition border border-kitty-pink/50 cursor-pointer">
+          <svg class="w-4 h-4 text-kitty-deep" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span data-i18n="menuBtn">Menu</span>
+          <span id="saved-count-badge" class="px-2 py-0.5 text-xs font-bold rounded-full bg-white text-kitty-deep shadow-xs">0</span>
+        </button>
+
+        <!-- Backup / Data Modal Trigger -->
+        <button id="open-backup-btn" type="button" data-i18n-title="backupTooltip" title="Backup or Restore Data" class="p-2 rounded-xl bg-white hover:bg-kitty-bg text-kitty-muted hover:text-kitty-plum border border-kitty-border transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Tabs (Visible only on smaller screens) -->
+    <div class="flex lg:hidden border-t border-kitty-border bg-white px-4 py-2 gap-2">
+      <button type="button" data-mobile-tab="pantry" data-i18n="mobileTabPantry" class="mobile-tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-kitty-rose text-white transition">
+        1. Pantry Library
+      </button>
+      <button type="button" data-mobile-tab="recipe" data-i18n="mobileTabRecipe" class="mobile-tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-kitty-bg text-kitty-muted transition">
+        2. Recipe &amp; Price
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- LEFT COLUMN (5 cols on lg): Ingredient Library (Pantry) -->
+      <section id="panel-pantry" class="lg:col-span-5 space-y-6">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-kitty-border">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="font-display text-lg sm:text-xl font-bold text-kitty-plum flex items-center gap-2">
+                <span class="w-7 h-7 rounded-xl bg-kitty-soft text-kitty-deep inline-flex items-center justify-center text-sm">🍓</span>
+                <span data-i18n="pantryTitle">Ingredient Pantry</span>
+              </h2>
+              <p data-i18n="pantrySubtitle" class="text-xs text-kitty-muted mt-0.5">Your personal ingredient library with package sizes &amp; prices in lei.</p>
+            </div>
+            <button id="open-add-ing-modal-btn" type="button"
+              class="px-3.5 py-2 rounded-xl bg-kitty-rose hover:bg-kitty-deep text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span data-i18n="addIngredientBtn">+ Add Ingredient</span>
+            </button>
+          </div>
+
+          <!-- Search & Item Count Bar -->
+          <div id="pantry-toolbar" class="mb-3 flex items-center gap-2">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-kitty-muted absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+              </svg>
+              <input id="pantry-search" type="text" data-i18n-placeholder="searchPantryPlaceholder" placeholder="Search your pantry..."
+                class="w-full pl-9 pr-3.5 py-2 rounded-xl bg-kitty-bg border border-kitty-border text-xs sm:text-sm text-kitty-plum placeholder:text-kitty-muted/60 focus:outline-none focus:ring-2 focus:ring-kitty-pink" />
+            </div>
+            <span id="pantry-count-label" class="shrink-0 text-xs font-semibold px-2.5 py-2 rounded-xl bg-kitty-bg text-kitty-muted border border-kitty-border">
+              0 items
+            </span>
+          </div>
+
+          <!-- Ingredient List / Empty State -->
+          <div id="pantry-list" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (7 cols on lg): Recipe Builder & Meal Pricing Summary -->
+      <section id="panel-recipe" class="lg:col-span-7 space-y-6 hidden lg:block">
+
+        <!-- Recipe Builder Card -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-kitty-border">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="font-display text-lg sm:text-xl font-bold text-kitty-plum flex items-center gap-2">
+                <span class="w-7 h-7 rounded-xl bg-kitty-soft text-kitty-deep inline-flex items-center justify-center text-sm">🧁</span>
+                <span data-i18n="recipeLabTitle">Recipe Lab</span>
+              </h2>
+              <p data-i18n="recipeLabSubtitle" class="text-xs text-kitty-muted mt-0.5">Pick ingredients from your pantry to calculate exact meal costs.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="new-recipe-btn" type="button" data-i18n="clearNewBtn" class="px-3 py-1.5 rounded-xl bg-kitty-bg hover:bg-kitty-soft text-kitty-muted hover:text-kitty-plum text-xs font-semibold border border-kitty-border transition cursor-pointer">
+                Clear / New
+              </button>
+              <button id="save-recipe-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-kitty-plum hover:bg-kitty-plum/90 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-kitty-pink" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z" />
+                </svg>
+                <span data-i18n="saveToMenuBtn">Save to Menu</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Recipe Title, Servings & Packaging -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-5">
+            <div class="sm:col-span-6">
+              <label for="recipe-name" data-i18n="mealNameLabel" class="block text-xs font-semibold text-kitty-plum mb-1">Meal / Recipe Name</label>
+              <input id="recipe-name" type="text" value="" data-i18n-placeholder="mealNamePlaceholder" placeholder="e.g., Strawberry Matcha Cake"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm font-semibold text-kitty-plum focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="recipe-servings" data-i18n="servingsLabel" class="block text-xs font-semibold text-kitty-plum mb-1">Servings (Meals)</label>
+              <input id="recipe-servings" type="number" min="1" step="1" value="1"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm font-semibold text-kitty-plum focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="recipe-packaging" class="block text-xs font-semibold text-kitty-plum mb-1">
+                <span data-i18n="packagingLabel">Packaging / Extra</span> (lei)
+              </label>
+              <input id="recipe-packaging" type="number" min="0" step="0.10" value="0"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm font-semibold text-kitty-plum focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+            </div>
+          </div>
+
+          <!-- Add Ingredient from Pantry Bar -->
+          <form id="add-to-recipe-form" class="bg-gradient-to-r from-kitty-bg to-kitty-soft/60 p-3.5 rounded-2xl border border-kitty-border mb-5">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div class="sm:col-span-5">
+                <label for="recipe-ing-select" data-i18n="selectPantryIngLabel" class="block text-xs font-semibold text-kitty-plum mb-1">Select Pantry Ingredient</label>
+                <select id="recipe-ing-select"
+                  class="w-full px-3 py-2.5 rounded-xl bg-white border border-kitty-border text-sm text-kitty-plum font-medium focus:outline-none focus:ring-2 focus:ring-kitty-rose cursor-pointer">
+                  <!-- Populated from pantry -->
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <label for="recipe-ing-amount" data-i18n="amountUsedLabel" class="block text-xs font-semibold text-kitty-plum mb-1">Amount Used</label>
+                <input id="recipe-ing-amount" type="number" step="any" min="0.001" required placeholder="150"
+                  class="w-full px-3 py-2.5 rounded-xl bg-white border border-kitty-border text-sm text-kitty-plum focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="recipe-ing-unit" data-i18n="unitLabel" class="block text-xs font-semibold text-kitty-plum mb-1">Unit</label>
+                <select id="recipe-ing-unit"
+                  class="w-full px-2.5 py-2.5 rounded-xl bg-white border border-kitty-border text-sm font-semibold text-kitty-plum focus:outline-none focus:ring-2 focus:ring-kitty-rose cursor-pointer">
+                  <option value="g">g</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <button type="submit" data-i18n="addShortBtn"
+                  class="w-full py-2.5 px-3 rounded-xl bg-kitty-rose hover:bg-kitty-deep text-white text-sm font-bold shadow-xs transition cursor-pointer">
+                  + Add
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Recipe Ingredients Breakdown Table -->
+          <div class="overflow-x-auto rounded-2xl border border-kitty-border">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-kitty-bg text-kitty-muted text-[11px] uppercase tracking-wider border-b border-kitty-border">
+                  <th data-i18n="thIngredient" class="py-3 px-4 font-bold">Ingredient</th>
+                  <th data-i18n="thQtyUsed" class="py-3 px-3 font-bold">Qty Used</th>
+                  <th data-i18n="thCostShare" class="py-3 px-3 font-bold">Cost Share</th>
+                  <th data-i18n="thItemCost" class="py-3 px-4 font-bold text-right">Item Cost</th>
+                  <th class="py-3 px-3 text-center font-bold w-10"></th>
+                </tr>
+              </thead>
+              <tbody id="recipe-items-tbody" class="divide-y divide-kitty-border/70 text-sm">
+                <!-- Dynamically rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Meal Pricing & Profit Calculator Card -->
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-kitty-border relative overflow-hidden">
+          <!-- Subtle decorative corner blush -->
+          <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-kitty-soft/60 pointer-events-none"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-5 relative">
+            <div>
+              <h2 class="font-display text-lg sm:text-xl font-bold text-kitty-plum flex items-center gap-2">
+                <span class="w-7 h-7 rounded-xl bg-kitty-soft text-kitty-deep inline-flex items-center justify-center text-sm">🏷️</span>
+                <span data-i18n="pricingTitle">Meal Pricing &amp; Profit Calculator</span>
+              </h2>
+              <p data-i18n="pricingSubtitle" class="text-xs text-kitty-muted mt-0.5">Adjust your target profit margin to find your ideal selling price.</p>
+            </div>
+          </div>
+
+          <!-- Profit Margin Slider + Presets -->
+          <div class="bg-kitty-bg/80 p-4 rounded-2xl border border-kitty-border mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <label for="margin-slider" class="text-xs font-bold text-kitty-plum">
+                <span data-i18n="targetMarginLabel">Target Profit Margin:</span> <span id="margin-display" class="text-base text-kitty-deep font-extrabold ml-1">65%</span>
+              </label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-margin="50" class="margin-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-kitty-soft text-kitty-plum border border-kitty-border transition cursor-pointer">
+                  50% (2x)
+                </button>
+                <button type="button" data-margin="65" data-i18n="presetCafe" class="margin-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-kitty-rose text-white border border-kitty-rose transition cursor-pointer">
+                  65% (Cafe Std)
+                </button>
+                <button type="button" data-margin="75" data-i18n="presetBakery" class="margin-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-kitty-soft text-kitty-plum border border-kitty-border transition cursor-pointer">
+                  75% (Bakery)
+                </button>
+              </div>
+            </div>
+            <input id="margin-slider" type="range" min="15" max="90" step="1" value="65" class="kitty-slider" />
+            <div class="flex justify-between text-[11px] text-kitty-muted mt-1.5">
+              <span data-i18n="lowMarkup">15% (Low markup)</span>
+              <span><span data-i18n="foodCostRatioLabel">Food Cost Ratio:</span> <strong id="food-cost-ratio" class="text-kitty-plum">35%</strong></span>
+              <span data-i18n="highMarkup">90% (Luxury)</span>
+            </div>
+          </div>
+
+          <!-- Cost & Selling Price KPI Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <!-- Total Batch Cost -->
+            <div class="p-3.5 rounded-2xl bg-kitty-bg/60 border border-kitty-border">
+              <span data-i18n="kpiBatchCost" class="block text-[11px] font-semibold text-kitty-muted">Total Batch Cost</span>
+              <span id="stat-batch-cost" class="block font-display text-lg sm:text-xl font-bold text-kitty-plum mt-1">0.00 lei</span>
+              <span id="stat-batch-sub" class="block text-[11px] text-kitty-muted mt-0.5">ingredients only</span>
+            </div>
+
+            <!-- Cost Per Meal -->
+            <div class="p-3.5 rounded-2xl bg-kitty-bg/60 border border-kitty-border">
+              <span data-i18n="kpiMealCost" class="block text-[11px] font-semibold text-kitty-muted">Cost Per Meal</span>
+              <span id="stat-meal-cost" class="block font-display text-lg sm:text-xl font-bold text-kitty-plum mt-1">0.00 lei</span>
+              <span id="stat-servings-sub" class="block text-[11px] text-kitty-muted mt-0.5">across 1 serving</span>
+            </div>
+
+            <!-- Net Profit Per Meal -->
+            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+              <span data-i18n="kpiMealProfit" class="block text-[11px] font-semibold text-emerald-800">Profit Per Meal</span>
+              <span id="stat-meal-profit" class="block font-display text-lg sm:text-xl font-bold text-emerald-700 mt-1">0.00 lei</span>
+              <span id="stat-batch-profit" class="block text-[11px] text-emerald-700/80 mt-0.5">0.00 lei batch profit</span>
+            </div>
+
+            <!-- Recommended Selling Price -->
+            <div class="p-3.5 rounded-2xl bg-gradient-to-br from-kitty-rose to-kitty-deep text-white shadow-sm">
+              <span data-i18n="kpiSellPrice" class="block text-[11px] font-semibold text-white/90">Sell Meal At</span>
+              <span id="stat-sell-price" class="block font-display text-xl sm:text-2xl font-bold mt-0.5">0.00 lei</span>
+              <span id="stat-batch-sell" class="block text-[11px] text-white/90 mt-0.5">0.00 lei whole batch</span>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Ingredient Modal -->
+  <div id="ingredient-modal" class="fixed inset-0 bg-kitty-plum/40 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-kitty-border space-y-4 transform transition-all">
+      <div class="flex items-center justify-between border-b border-kitty-border pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-kitty-soft text-kitty-deep inline-flex items-center justify-center text-base">🍓</span>
+          <div>
+            <h3 id="ing-modal-title" class="font-display text-lg font-bold text-kitty-plum">Add Ingredient</h3>
+            <p data-i18n="ingModalSubtitle" class="text-xs text-kitty-muted">Enter package details in lei and grams/ml/pcs.</p>
+          </div>
+        </div>
+        <button id="close-ing-modal-btn" type="button" class="p-1.5 rounded-xl hover:bg-kitty-bg text-kitty-muted transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="ingredient-form" class="space-y-4">
+        <input type="hidden" id="edit-ingredient-id" value="" />
+
+        <!-- 1. Ingredient Name -->
+        <div>
+          <label for="ing-name" data-i18n="ingNameLabel" class="block text-xs font-bold text-kitty-plum mb-1.5">Ingredient Name</label>
+          <input id="ing-name" type="text" required data-i18n-placeholder="ingNamePlaceholder" placeholder="e.g., Cake Flour, Fresh Strawberries..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm text-kitty-plum placeholder:text-kitty-muted/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+        </div>
+
+        <!-- 2. Price in RON / lei -->
+        <div>
+          <label for="ing-price" data-i18n="ingPriceLabel" class="block text-xs font-bold text-kitty-plum mb-1.5">Package Price (lei / RON)</label>
+          <div class="relative">
+            <input id="ing-price" type="number" step="0.01" min="0" required placeholder="12.50"
+              class="w-full pl-3.5 pr-14 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm font-semibold text-kitty-plum placeholder:text-kitty-muted/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-kitty-deep bg-kitty-soft px-2 py-0.5 rounded-md">lei</span>
+          </div>
+        </div>
+
+        <!-- 3. Size / Weight & Unit -->
+        <div>
+          <label for="ing-weight" data-i18n="ingSizeLabel" class="block text-xs font-bold text-kitty-plum mb-1.5">Package Size / Weight</label>
+          <div class="grid grid-cols-12 gap-2.5">
+            <div class="col-span-8">
+              <input id="ing-weight" type="number" step="any" min="0.001" required placeholder="500"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm font-semibold text-kitty-plum placeholder:text-kitty-muted/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose" />
+            </div>
+            <div class="col-span-4">
+              <select id="ing-unit"
+                class="w-full px-3 py-2.5 rounded-xl bg-kitty-bg/60 border border-kitty-border text-sm font-bold text-kitty-plum focus:bg-white focus:outline-none focus:ring-2 focus:ring-kitty-rose cursor-pointer">
+                <option value="g" selected>g (grams)</option>
+                <option value="kg">kg</option>
+                <option value="ml">ml</option>
+                <option value="L">L</option>
+                <option value="pcs">pcs / buc</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Unit Cost Preview Box -->
+        <div class="p-3 rounded-2xl bg-kitty-bg border border-kitty-border flex items-center justify-between">
+          <span data-i18n="unitCostLabel" class="text-xs font-medium text-kitty-muted">Calculated unit cost:</span>
+          <span id="live-unit-cost-preview" class="text-xs font-extrabold text-kitty-deep">—</span>
+        </div>
+
+        <!-- Modal Action Buttons -->
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button id="cancel-ing-modal-btn" type="button" data-i18n="cancelBtn"
+            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-kitty-muted hover:bg-kitty-bg border border-kitty-border transition cursor-pointer">
+            Cancel
+          </button>
+          <button id="save-ing-btn" type="submit"
+            class="px-5 py-2.5 rounded-xl bg-kitty-rose hover:bg-kitty-deep text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer">
+            Save Ingredient
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Saved Menu Slide-over Drawer -->
+  <div id="menu-drawer-backdrop" class="fixed inset-0 bg-kitty-plum/30 backdrop-blur-xs z-40 hidden transition-opacity"></div>
+  <aside id="menu-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col border-l border-kitty-border">
+    <div class="p-5 border-b border-kitty-border flex items-center justify-between bg-kitty-bg/60">
+      <div>
+        <h3 class="font-display text-lg font-bold text-kitty-plum flex items-center gap-2">
+          <span>🎀</span> <span data-i18n="savedMenuTitle">Kitty's Saved Menu</span>
+        </h3>
+        <p data-i18n="savedMenuSubtitle" class="text-xs text-kitty-muted">Click any saved meal to load &amp; edit its recipe.</p>
+      </div>
+      <button id="close-menu-btn" type="button" class="p-2 rounded-xl bg-white hover:bg-kitty-soft text-kitty-plum border border-kitty-border transition cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div id="saved-recipes-list" class="flex-1 overflow-y-auto p-5 space-y-3">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+
+  <!-- Backup / Export / Import Modal -->
+  <div id="backup-modal" class="fixed inset-0 bg-kitty-plum/40 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-kitty-border space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 data-i18n="backupTitle" class="font-display text-lg font-bold text-kitty-plum">Save &amp; Share Your Lab Data</h3>
+        <button id="close-backup-btn" type="button" class="p-1.5 rounded-xl hover:bg-kitty-bg text-kitty-muted cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p data-i18n="backupDesc" class="text-xs text-kitty-muted leading-relaxed">
+        Your pantry and recipes are saved automatically in your browser. Export a backup file to transfer your data to another device or share your ingredient list.
+      </p>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button id="export-json-btn" type="button" data-i18n="exportBtn" class="py-2.5 px-4 rounded-xl bg-kitty-rose hover:bg-kitty-deep text-white text-xs font-bold transition cursor-pointer">
+          Download Backup (.json)
+        </button>
+        <label class="py-2.5 px-4 rounded-xl bg-kitty-soft hover:bg-kitty-blush text-kitty-plum text-xs font-bold text-center cursor-pointer border border-kitty-pink/50 transition">
+          <span data-i18n="importBtn">Import Backup (.json)</span>
+          <input id="import-json-input" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div class="pt-3 border-t border-kitty-border flex justify-between items-center">
+        <span data-i18n="clearAllHint" class="text-[11px] text-kitty-muted">Need a clean slate?</span>
+        <button id="clear-all-btn" type="button" data-i18n="clearAllBtn" class="text-xs font-semibold text-kitty-deep hover:underline cursor-pointer">
+          Clear All Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Kitty's Lab — Recipe Costing & Meal Pricing Studio
+     * Bilingual (EN / RO) + Romanian Currency (RON / lei) + Empty Initial Pantry
+     */
+    (function () {
+      const STORAGE_KEY = 'kittys_lab_v2';
+
+      // Bilingual Dictionary (English & Romanian)
+      const I18N = {
+        en: {
+          appSubtitle: 'Recipe Costing & Meal Pricing Calculator',
+          menuBtn: 'Menu',
+          backupTooltip: 'Backup or Restore Data',
+          mobileTabPantry: '1. Pantry Library',
+          mobileTabRecipe: '2. Recipe & Price',
+          pantryTitle: 'Ingredient Pantry',
+          pantrySubtitle: 'Your personal ingredient library with package sizes & prices in lei.',
+          addIngredientBtn: '+ Add Ingredient',
+          searchPantryPlaceholder: 'Search your pantry...',
+          itemsCount: (n) => `${n} ${n === 1 ? 'item' : 'items'}`,
+          emptyPantryTitle: 'Your pantry is empty',
+          emptyPantryDesc: 'Click "+ Add Ingredient" to add your ingredients, package weights (g/ml/pcs), and prices in lei.',
+          noSearchMatchTitle: 'No matching ingredients',
+          noSearchMatchDesc: 'Try a different search term or add a new ingredient.',
+          useBtn: '+ Use',
+          editTooltip: 'Edit ingredient',
+          deleteTooltip: 'Delete ingredient',
+          recipeLabTitle: 'Recipe Lab',
+          recipeLabSubtitle: 'Pick ingredients from your pantry to calculate exact meal costs.',
+          clearNewBtn: 'Clear / New',
+          saveToMenuBtn: 'Save to Menu',
+          mealNameLabel: 'Meal / Recipe Name',
+          mealNamePlaceholder: 'e.g., Strawberry Matcha Cake',
+          servingsLabel: 'Servings (Meals)',
+          packagingLabel: 'Packaging / Extra',
+          selectPantryIngLabel: 'Select Pantry Ingredient',
+          selectPantryEmptyOption: '-- Add ingredients to pantry first --',
+          amountUsedLabel: 'Amount Used',
+          unitLabel: 'Unit',
+          addShortBtn: '+ Add',
+          thIngredient: 'Ingredient',
+          thQtyUsed: 'Qty Used',
+          thCostShare: 'Cost Share',
+          thItemCost: 'Item Cost',
+          emptyRecipeRow: 'Your recipe is empty! Add ingredients to your pantry first, then pick them above to calculate costs.',
+          removedIngredientRow: 'Ingredient removed from pantry',
+          pricingTitle: 'Meal Pricing & Profit Calculator',
+          pricingSubtitle: 'Adjust your target profit margin to find your ideal selling price.',
+          targetMarginLabel: 'Target Profit Margin:',
+          presetCafe: '65% (Cafe Std)',
+          presetBakery: '75% (Bakery)',
+          lowMarkup: '15% (Low markup)',
+          foodCostRatioLabel: 'Food Cost Ratio:',
+          highMarkup: '90% (Luxury)',
+          kpiBatchCost: 'Total Batch Cost',
+          kpiMealCost: 'Cost Per Meal',
+          kpiMealProfit: 'Profit Per Meal',
+          kpiSellPrice: 'Sell Meal At',
+          ingredientsOnly: 'ingredients only',
+          inclPack: (val) => `incl. ${val} pack`,
+          acrossServings: (n) => `across ${n} ${n === 1 ? 'serving' : 'servings'}`,
+          batchProfitSub: (val) => `${val} batch profit`,
+          wholeBatchSub: (val) => `${val} whole batch`,
+          ingModalAddTitle: 'Add Ingredient',
+          ingModalEditTitle: 'Edit Ingredient',
+          ingModalSubtitle: 'Enter package details in lei and grams/ml/pcs.',
+          ingNameLabel: 'Ingredient Name',
+          ingNamePlaceholder: 'e.g., Cake Flour, Fresh Strawberries...',
+          ingPriceLabel: 'Package Price (lei / RON)',
+          ingSizeLabel: 'Package Size / Weight',
+          unitCostLabel: 'Calculated unit cost:',
+          cancelBtn: 'Cancel',
+          saveIngBtn: 'Save Ingredient',
+          updateIngBtn: 'Update Ingredient',
+          savedMenuTitle: "Kitty's Saved Menu",
+          savedMenuSubtitle: 'Click any saved meal to load & edit its recipe.',
+          emptySavedMenuTitle: 'No saved meals yet',
+          emptySavedMenuDesc: 'Click "Save to Menu" in the Recipe Lab to store your priced creations here.',
+          costPerMealShort: 'Cost/meal:',
+          openBtn: 'Open',
+          deleteBtn: 'Delete',
+          backupTitle: 'Save & Share Your Lab Data',
+          backupDesc: 'Your pantry and recipes are saved automatically in your browser. Export a backup file to transfer your data to another device or share your ingredient list.',
+          exportBtn: 'Download Backup (.json)',
+          importBtn: 'Import Backup (.json)',
+          clearAllHint: 'Need a clean slate?',
+          clearAllBtn: 'Clear All Data',
+          defaultNewRecipeName: 'New Sweet Creation',
+          untitledMeal: 'Untitled Meal',
+          toastAddedIng: (name) => `Added "${name}" to pantry`,
+          toastUpdatedIng: (name) => `Updated "${name}"`,
+          toastRemovedIng: 'Ingredient removed from pantry',
+          toastInvalidIng: 'Please enter a valid name, price, and size',
+          toastSelectedIng: 'Selected ingredient — enter amount to add',
+          toastSelectIngFirst: 'Select an ingredient and valid amount',
+          toastBlankRecipe: 'Started a blank recipe',
+          toastSavedMenu: (name) => `Saved "${name}" to your menu!`,
+          toastLoadedRecipe: (name) => `Loaded "${name}"`,
+          toastRemovedMenu: 'Removed from saved menu',
+          toastExported: 'Backup file downloaded!',
+          toastImported: 'Backup restored successfully!',
+          toastInvalidFile: "Invalid Kitty's Lab backup file",
+          toastReadError: 'Could not read backup file',
+          toastClearedAll: 'All pantry & recipe data cleared'
+        },
+        ro: {
+          appSubtitle: 'Calculator Cost Rețete & Prețuri Preparate',
+          menuBtn: 'Meniu',
+          backupTooltip: 'Salvează sau Încarcă Datele',
+          mobileTabPantry: '1. Cămară Ingrediente',
+          mobileTabRecipe: '2. Rețetă & Preț',
+          pantryTitle: 'Cămară Ingrediente',
+          pantrySubtitle: 'Lista ta de ingrediente cu gramajele și prețurile în lei.',
+          addIngredientBtn: '+ Adaugă Ingredient',
+          searchPantryPlaceholder: 'Caută în cămară...',
+          itemsCount: (n) => `${n} ${n === 1 ? 'ingredient' : 'ingrediente'}`,
+          emptyPantryTitle: 'Cămara ta este goală',
+          emptyPantryDesc: 'Apasă pe „+ Adaugă Ingredient” pentru a introduce numele, gramajul (g/ml/buc) și prețul în lei.',
+          noSearchMatchTitle: 'Niciun ingredient găsit',
+          noSearchMatchDesc: 'Încearcă alt cuvânt cheie sau adaugă un ingredient nou.',
+          useBtn: '+ Folosește',
+          editTooltip: 'Editează ingredientul',
+          deleteTooltip: 'Șterge ingredientul',
+          recipeLabTitle: 'Laborator Rețete',
+          recipeLabSubtitle: 'Alege ingrediente din cămară pentru a calcula costul exact.',
+          clearNewBtn: 'Rețetă Nouă',
+          saveToMenuBtn: 'Salvează în Meniu',
+          mealNameLabel: 'Nume Preparat / Rețetă',
+          mealNamePlaceholder: 'ex., Tort cu Căpșuni și Matcha',
+          servingsLabel: 'Porții (Bucăți)',
+          packagingLabel: 'Ambalaj / Extra',
+          selectPantryIngLabel: 'Alege Ingredient din Cămară',
+          selectPantryEmptyOption: '-- Adaugă întâi ingrediente în cămară --',
+          amountUsedLabel: 'Cantitate Folosită',
+          unitLabel: 'Unitate',
+          addShortBtn: '+ Adaugă',
+          thIngredient: 'Ingredient',
+          thQtyUsed: 'Cantitate',
+          thCostShare: 'Pondere Cost',
+          thItemCost: 'Cost',
+          emptyRecipeRow: 'Rețeta este goală! Adaugă ingrediente în cămară, apoi selectează-le mai sus pentru a calcula costul.',
+          removedIngredientRow: 'Ingredient șters din cămară',
+          pricingTitle: 'Calculator Preț Vânzare & Profit',
+          pricingSubtitle: 'Ajustează marja de profit dorită pentru a afla prețul ideal de vânzare.',
+          targetMarginLabel: 'Marjă de Profit Dorită:',
+          presetCafe: '65% (Cafenea)',
+          presetBakery: '75% (Cofetărie)',
+          lowMarkup: '15% (Adaos mic)',
+          foodCostRatioLabel: 'Rată Cost Ingrediente:',
+          highMarkup: '90% (Premium)',
+          kpiBatchCost: 'Cost Total Rețetă',
+          kpiMealCost: 'Cost per Porție',
+          kpiMealProfit: 'Profit per Porție',
+          kpiSellPrice: 'Preț Vânzare / Porție',
+          ingredientsOnly: 'doar ingredientele',
+          inclPack: (val) => `incl. ${val} ambalaj`,
+          acrossServings: (n) => `pentru ${n} ${n === 1 ? 'porție' : 'porții'}`,
+          batchProfitSub: (val) => `${val} profit total`,
+          wholeBatchSub: (val) => `${val} toată rețeta`,
+          ingModalAddTitle: 'Adaugă Ingredient',
+          ingModalEditTitle: 'Editează Ingredient',
+          ingModalSubtitle: 'Introdu prețul în lei și gramajul pachetului.',
+          ingNameLabel: 'Nume Ingredient',
+          ingNamePlaceholder: 'ex., Făină albă, Căpșuni proaspete...',
+          ingPriceLabel: 'Preț Pachet (lei / RON)',
+          ingSizeLabel: 'Cantitate / Gramaj Pachet',
+          unitCostLabel: 'Cost unitar calculat:',
+          cancelBtn: 'Anulează',
+          saveIngBtn: 'Salvează Ingredient',
+          updateIngBtn: 'Actualizează',
+          savedMenuTitle: "Meniul Salvat Kitty's",
+          savedMenuSubtitle: 'Apasă pe orice preparat salvat pentru a-l încărca.',
+          emptySavedMenuTitle: 'Niciun preparat salvat',
+          emptySavedMenuDesc: 'Apasă pe „Salvează în Meniu” în Laboratorul de Rețete pentru a păstra preparatele aici.',
+          costPerMealShort: 'Cost/porție:',
+          openBtn: 'Deschide',
+          deleteBtn: 'Șterge',
+          backupTitle: 'Salvează & Trimite Datele',
+          backupDesc: 'Ingredientele și rețetele sunt salvate automat în browser. Descarcă un fișier backup pentru a muta datele pe alt dispozitiv.',
+          exportBtn: 'Descarcă Backup (.json)',
+          importBtn: 'Încarcă Backup (.json)',
+          clearAllHint: 'Vrei să o iei de la zero?',
+          clearAllBtn: 'Șterge Toate Datele',
+          defaultNewRecipeName: 'Preparat Nou',
+          untitledMeal: 'Preparat Fără Nume',
+          toastAddedIng: (name) => `„${name}” a fost adăugat în cămară`,
+          toastUpdatedIng: (name) => `„${name}” a fost actualizat`,
+          toastRemovedIng: 'Ingredient șters din cămară',
+          toastInvalidIng: 'Introdu un nume, preț și gramaj valid',
+          toastSelectedIng: 'Ingredient selectat — introdu cantitatea folosită',
+          toastSelectIngFirst: 'Alege un ingredient și o cantitate validă',
+          toastBlankRecipe: 'Ai început o rețetă nouă',
+          toastSavedMenu: (name) => `„${name}” a fost salvat în meniu!`,
+          toastLoadedRecipe: (name) => `S-a încărcat „${name}”`,
+          toastRemovedMenu: 'Preparat șters din meniu',
+          toastExported: 'Fișierul backup a fost descărcat!',
+          toastImported: 'Datele au fost încărcate cu succes!',
+          toastInvalidFile: "Fișier backup Kitty's Lab invalid",
+          toastReadError: 'Nu s-a putut citi fișierul backup',
+          toastClearedAll: 'Toate datele au fost șterse'
+        }
+      };
+
+      // Unit conversion factors relative to base units ('g', 'ml', 'pcs')
+      const UNIT_META = {
+        g:   { base: 'g',   factor: 1,    group: 'mass' },
+        kg:  { base: 'g',   factor: 1000, group: 'mass' },
+        ml:  { base: 'ml',  factor: 1,    group: 'volume' },
+        L:   { base: 'ml',  factor: 1000, group: 'volume' },
+        pcs: { base: 'pcs', factor: 1,    group: 'count' }
+      };
+
+      function createEmptyRecipe(lang = 'en') {
+        return {
+          id: 'rec-' + Date.now(),
+          name: '',
+          servings: 1,
+          packaging: 0,
+          margin: 65,
+          items: []
+        };
+      }
+
+      // Application State (Starts completely empty by default)
+      let state = {
+        lang: 'en',
+        pantry: [],
+        currentRecipe: createEmptyRecipe('en'),
+        savedRecipes: []
+      };
+
+      // Helper to fetch translated string
+      function t(key, ...args) {
+        const dict = I18N[state.lang] || I18N.en;
+        const val = dict[key] !== undefined ? dict[key] : I18N.en[key];
+        return typeof val === 'function' ? val(...args) : val;
+      }
+
+      // Load state from localStorage or initialize completely empty
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state.lang = parsed.lang === 'ro' ? 'ro' : 'en';
+            state.pantry = Array.isArray(parsed.pantry) ? parsed.pantry : [];
+            state.currentRecipe = parsed.currentRecipe || createEmptyRecipe(state.lang);
+            state.savedRecipes = Array.isArray(parsed.savedRecipes) ? parsed.savedRecipes : [];
+          } else {
+            state.lang = 'en';
+            state.pantry = [];
+            state.currentRecipe = createEmptyRecipe('en');
+            state.savedRecipes = [];
+            saveState();
+          }
+        } catch (err) {
+          console.error('Error loading Kitty\'s Lab data:', err);
+          state.pantry = [];
+          state.currentRecipe = createEmptyRecipe('en');
+          state.savedRecipes = [];
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Error saving state:', err);
+        }
+      }
+
+      // Formatting Helpers — Romanian Currency (lei)
+      function formatMoney(amount) {
+        const num = Number(amount) || 0;
+        return `${num.toFixed(2)} lei`;
+      }
+
+      function getUnitCostInfo(ing) {
+        const meta = UNIT_META[ing.unit] || { base: ing.unit, factor: 1 };
+        const totalBaseQty = ing.weight * meta.factor;
+        const costPerBaseUnit = totalBaseQty > 0 ? ing.price / totalBaseQty : 0;
+
+        if (meta.base === 'g' || meta.base === 'ml') {
+          const per100 = costPerBaseUnit * 100;
+          return {
+            costPerBaseUnit,
+            baseUnit: meta.base,
+            displayLabel: `${formatMoney(per100)} / 100${meta.base}`
+          };
+        }
+        const pieceUnitLabel = state.lang === 'ro' ? 'buc' : 'pc';
+        return {
+          costPerBaseUnit,
+          baseUnit: meta.base,
+          displayLabel: `${formatMoney(costPerBaseUnit)} / ${pieceUnitLabel}`
+        };
+      }
+
+      function calculateRecipeItemCost(item) {
+        const ing = state.pantry.find(p => p.id === item.ingredientId);
+        if (!ing) return 0;
+        const ingMeta = UNIT_META[ing.unit];
+        const itemMeta = UNIT_META[item.unit];
+        if (!ingMeta || !itemMeta || ingMeta.group !== itemMeta.group) return 0;
+
+        const totalIngBase = ing.weight * ingMeta.factor;
+        const usedBase = item.amount * itemMeta.factor;
+        if (totalIngBase <= 0) return 0;
+
+        return (usedBase / totalIngBase) * ing.price;
+      }
+
+      // Toast Notification Helper
+      function showToast(message, type = 'pink') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const bgClass = type === 'error'
+          ? 'bg-red-600 text-white'
+          : 'bg-kitty-plum text-white border border-kitty-pink/40';
+        toast.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+        toast.innerHTML = `<span>${type === 'error' ? '⚠️' : '🐾'}</span><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2800);
+      }
+
+      // Apply Bilingual Translations across Static DOM Elements
+      function applyLanguage() {
+        document.documentElement.lang = state.lang;
+
+        // Update EN | RO pill buttons
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          if (btn.dataset.langBtn === state.lang) {
+            btn.className = 'lang-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-kitty-rose text-white shadow-xs';
+          } else {
+            btn.className = 'lang-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-kitty-muted hover:text-kitty-plum';
+          }
+        });
+
+        // Update all [data-i18n] elements
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.dataset.i18n;
+          const translated = t(key);
+          if (typeof translated === 'string') {
+            el.textContent = translated;
+          }
+        });
+
+        // Update placeholders
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+          const key = el.dataset.i18nPlaceholder;
+          const translated = t(key);
+          if (typeof translated === 'string') {
+            el.placeholder = translated;
+          }
+        });
+
+        // Update tooltips
+        document.querySelectorAll('[data-i18n-title]').forEach(el => {
+          const key = el.dataset.i18nTitle;
+          const translated = t(key);
+          if (typeof translated === 'string') {
+            el.title = translated;
+          }
+        });
+
+        // Update unit select labels in Add Ingredient modal
+        const unitSelect = document.getElementById('ing-unit');
+        if (unitSelect) {
+          unitSelect.options[0].text = state.lang === 'ro' ? 'g (grame)' : 'g (grams)';
+          unitSelect.options[4].text = state.lang === 'ro' ? 'buc (bucăți)' : 'pcs (pieces)';
+        }
+      }
+
+      // Render Ingredient Pantry List & Recipe Dropdown
+      function renderPantry() {
+        const listEl = document.getElementById('pantry-list');
+        const toolbarEl = document.getElementById('pantry-toolbar');
+        const searchTerm = document.getElementById('pantry-search').value.trim().toLowerCase();
+        const countLabel = document.getElementById('pantry-count-label');
+
+        countLabel.textContent = t('itemsCount', state.pantry.length);
+
+        if (state.pantry.length === 0) {
+          toolbarEl.classList.add('hidden');
+          listEl.innerHTML = `
+            <div class="text-center py-10 px-5 rounded-2xl bg-kitty-bg/60 border border-dashed border-kitty-pink">
+              <div class="w-12 h-12 rounded-2xl bg-kitty-soft text-kitty-deep mx-auto flex items-center justify-center text-xl mb-3 shadow-xs">
+                🐱
+              </div>
+              <p class="font-display text-base font-bold text-kitty-plum">${escapeHtml(t('emptyPantryTitle'))}</p>
+              <p class="text-xs text-kitty-muted mt-1 max-w-xs mx-auto leading-relaxed">${escapeHtml(t('emptyPantryDesc'))}</p>
+              <button type="button" onclick="window.kittysLab.openAddModal()"
+                class="mt-4 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-kitty-rose hover:bg-kitty-deep text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                <span>${escapeHtml(t('addIngredientBtn'))}</span>
+              </button>
+            </div>
+          `;
+          renderRecipeIngredientSelect();
+          return;
+        }
+
+        toolbarEl.classList.remove('hidden');
+
+        const filtered = state.pantry.filter(item =>
+          item.name.toLowerCase().includes(searchTerm)
+        );
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="text-center py-8 px-4 rounded-2xl bg-kitty-bg/50 border border-dashed border-kitty-border">
+              <p class="text-sm font-semibold text-kitty-plum">${escapeHtml(t('noSearchMatchTitle'))}</p>
+              <p class="text-xs text-kitty-muted mt-1">${escapeHtml(t('noSearchMatchDesc'))}</p>
+            </div>
+          `;
+        } else {
+          listEl.innerHTML = filtered.map(ing => {
+            const unitInfo = getUnitCostInfo(ing);
+            return `
+              <div class="group flex items-center justify-between gap-3 p-3 rounded-2xl bg-kitty-bg/50 hover:bg-kitty-soft/50 border border-kitty-border transition">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <h4 class="text-sm font-bold text-kitty-plum truncate">${escapeHtml(ing.name)}</h4>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-kitty-muted mt-0.5">
+                    <span>${ing.weight}${ing.unit} — <strong class="text-kitty-plum">${formatMoney(ing.price)}</strong></span>
+                    <span>•</span>
+                    <span class="text-kitty-deep font-semibold">${unitInfo.displayLabel}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="window.kittysLab.quickAddToRecipe('${ing.id}')"
+                    class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-kitty-rose text-kitty-plum hover:text-white text-xs font-bold border border-kitty-border transition cursor-pointer">
+                    ${escapeHtml(t('useBtn'))}
+                  </button>
+                  <button type="button" onclick="window.kittysLab.editIngredient('${ing.id}')" title="${escapeHtml(t('editTooltip'))}"
+                    class="p-1.5 rounded-xl text-kitty-muted hover:text-kitty-plum hover:bg-white transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </button>
+                  <button type="button" onclick="window.kittysLab.deleteIngredient('${ing.id}')" title="${escapeHtml(t('deleteTooltip'))}"
+                    class="p-1.5 rounded-xl text-kitty-muted hover:text-red-600 hover:bg-white transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        renderRecipeIngredientSelect();
+      }
+
+      // Sync Recipe Ingredient Dropdown with Pantry
+      function renderRecipeIngredientSelect() {
+        const selectEl = document.getElementById('recipe-ing-select');
+        const prevVal = selectEl.value;
+
+        if (state.pantry.length === 0) {
+          selectEl.innerHTML = `<option value="">${escapeHtml(t('selectPantryEmptyOption'))}</option>`;
+          updateRecipeUnitOptions('');
+          return;
+        }
+
+        selectEl.innerHTML = state.pantry.map(ing =>
+          `<option value="${ing.id}">${escapeHtml(ing.name)} (${ing.weight}${ing.unit} • ${formatMoney(ing.price)})</option>`
+        ).join('');
+
+        if (state.pantry.some(p => p.id === prevVal)) {
+          selectEl.value = prevVal;
+        }
+        updateRecipeUnitOptions(selectEl.value);
+      }
+
+      // Update available units in Recipe Builder based on selected ingredient's measurement type
+      function updateRecipeUnitOptions(ingredientId) {
+        const unitSelect = document.getElementById('recipe-ing-unit');
+        const ing = state.pantry.find(p => p.id === ingredientId);
+        if (!ing) {
+          unitSelect.innerHTML = `<option value="g">g</option>`;
+          return;
+        }
+
+        const group = UNIT_META[ing.unit]?.group || 'mass';
+        if (group === 'mass') {
+          unitSelect.innerHTML = `<option value="g">g</option><option value="kg">kg</option>`;
+        } else if (group === 'volume') {
+          unitSelect.innerHTML = `<option value="ml">ml</option><option value="L">L</option>`;
+        } else {
+          const pcsLabel = state.lang === 'ro' ? 'buc' : 'pcs';
+          unitSelect.innerHTML = `<option value="pcs">${pcsLabel}</option>`;
+        }
+      }
+
+      // Render Recipe Table & Pricing Metrics
+      function renderRecipeAndPricing() {
+        const rec = state.currentRecipe;
+        document.getElementById('recipe-name').value = rec.name;
+        document.getElementById('recipe-servings').value = rec.servings;
+        document.getElementById('recipe-packaging').value = rec.packaging;
+        document.getElementById('margin-slider').value = rec.margin;
+        document.getElementById('margin-display').textContent = `${rec.margin}%`;
+
+        // Highlight active preset button
+        document.querySelectorAll('.margin-preset-btn').forEach(btn => {
+          const val = Number(btn.dataset.margin);
+          if (val === Number(rec.margin)) {
+            btn.className = 'margin-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-kitty-rose text-white border border-kitty-rose transition cursor-pointer';
+          } else {
+            btn.className = 'margin-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white hover:bg-kitty-soft text-kitty-plum border border-kitty-border transition cursor-pointer';
+          }
+        });
+
+        const tbody = document.getElementById('recipe-items-tbody');
+        let ingredientsSubtotal = 0;
+
+        // Calculate costs per row first so we know total for % share
+        const enrichedItems = rec.items.map((item, idx) => {
+          const ing = state.pantry.find(p => p.id === item.ingredientId);
+          const cost = calculateRecipeItemCost(item);
+          ingredientsSubtotal += cost;
+          return { ...item, idx, ing, cost };
+        });
+
+        if (enrichedItems.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-8 px-4 text-center text-xs text-kitty-muted">
+                ${escapeHtml(t('emptyRecipeRow'))}
+              </td>
+            </tr>
+          `;
+        } else {
+          tbody.innerHTML = enrichedItems.map(row => {
+            if (!row.ing) {
+              return `
+                <tr class="bg-red-50/40">
+                  <td colspan="4" class="py-3 px-4 text-xs text-red-600 italic">${escapeHtml(t('removedIngredientRow'))}</td>
+                  <td class="py-3 px-3 text-center">
+                    <button type="button" onclick="window.kittysLab.removeRecipeItem(${row.idx})" class="text-red-500 hover:text-red-700 font-bold cursor-pointer">×</button>
+                  </td>
+                </tr>
+              `;
+            }
+            const sharePct = ingredientsSubtotal > 0 ? Math.round((row.cost / ingredientsSubtotal) * 100) : 0;
+            const unitLabel = row.unit === 'pcs' && state.lang === 'ro' ? 'buc' : row.unit;
+            return `
+              <tr class="hover:bg-kitty-bg/40 transition">
+                <td class="py-3 px-4 font-semibold text-kitty-plum">${escapeHtml(row.ing.name)}</td>
+                <td class="py-3 px-3 text-kitty-muted font-medium">${row.amount} ${unitLabel}</td>
+                <td class="py-3 px-3">
+                  <div class="flex items-center gap-2">
+                    <div class="w-14 h-1.5 rounded-full bg-kitty-soft overflow-hidden">
+                      <div class="h-full bg-kitty-rose rounded-full" style="width: ${sharePct}%"></div>
+                    </div>
+                    <span class="text-xs font-semibold text-kitty-muted">${sharePct}%</span>
+                  </div>
+                </td>
+                <td class="py-3 px-4 text-right font-bold text-kitty-plum">${formatMoney(row.cost)}</td>
+                <td class="py-3 px-3 text-center">
+                  <button type="button" onclick="window.kittysLab.removeRecipeItem(${row.idx})"
+                    class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-kitty-muted hover:text-red-600 hover:bg-kitty-soft/60 transition cursor-pointer">
+                    ×
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        // Pricing Calculations
+        const packagingCost = Math.max(0, Number(rec.packaging) || 0);
+        const totalBatchCost = ingredientsSubtotal + packagingCost;
+        const servings = Math.max(1, Math.floor(Number(rec.servings) || 1));
+        const costPerMeal = totalBatchCost / servings;
+
+        // Selling Price = Cost / (1 - Margin%)
+        const marginDecimal = Math.min(0.95, Math.max(0.05, (Number(rec.margin) || 65) / 100));
+        const foodCostRatio = Math.round((1 - marginDecimal) * 100);
+        const recommendedMealPrice = costPerMeal / (1 - marginDecimal);
+        const recommendedBatchPrice = recommendedMealPrice * servings;
+        const netProfitPerMeal = recommendedMealPrice - costPerMeal;
+        const netBatchProfit = recommendedBatchPrice - totalBatchCost;
+
+        document.getElementById('food-cost-ratio').textContent = `${foodCostRatio}%`;
+        document.getElementById('stat-batch-cost').textContent = formatMoney(totalBatchCost);
+        document.getElementById('stat-batch-sub').textContent = packagingCost > 0
+          ? t('inclPack', formatMoney(packagingCost))
+          : t('ingredientsOnly');
+
+        document.getElementById('stat-meal-cost').textContent = formatMoney(costPerMeal);
+        document.getElementById('stat-servings-sub').textContent = t('acrossServings', servings);
+
+        document.getElementById('stat-meal-profit').textContent = formatMoney(netProfitPerMeal);
+        document.getElementById('stat-batch-profit').textContent = t('batchProfitSub', formatMoney(netBatchProfit));
+
+        document.getElementById('stat-sell-price').textContent = formatMoney(recommendedMealPrice);
+        document.getElementById('stat-batch-sell').textContent = t('wholeBatchSub', formatMoney(recommendedBatchPrice));
+      }
+
+      // Render Saved Recipes Drawer
+      function renderSavedRecipes() {
+        document.getElementById('saved-count-badge').textContent = state.savedRecipes.length;
+        const container = document.getElementById('saved-recipes-list');
+
+        if (state.savedRecipes.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-12 px-4 rounded-2xl bg-kitty-bg border border-dashed border-kitty-border">
+              <p class="text-sm font-bold text-kitty-plum">${escapeHtml(t('emptySavedMenuTitle'))}</p>
+              <p class="text-xs text-kitty-muted mt-1">${escapeHtml(t('emptySavedMenuDesc'))}</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = state.savedRecipes.map(rec => {
+          let ingSum = 0;
+          rec.items.forEach(item => { ingSum += calculateRecipeItemCost(item); });
+          const batchCost = ingSum + (Number(rec.packaging) || 0);
+          const servings = Math.max(1, Number(rec.servings) || 1);
+          const mealCost = batchCost / servings;
+          const marginDec = (Number(rec.margin) || 65) / 100;
+          const sellPrice = mealCost / (1 - marginDec);
+          const servWord = state.lang === 'ro'
+            ? (servings === 1 ? 'porție' : 'porții')
+            : (servings === 1 ? 'serving' : 'servings');
+          const ingWord = state.lang === 'ro'
+            ? (rec.items.length === 1 ? 'ingredient' : 'ingrediente')
+            : (rec.items.length === 1 ? 'ingredient' : 'ingredients');
+
+          return `
+            <div class="p-4 rounded-2xl bg-kitty-bg/70 hover:bg-kitty-soft/60 border border-kitty-border transition">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h4 class="font-display font-bold text-base text-kitty-plum">${escapeHtml(rec.name || t('untitledMeal'))}</h4>
+                  <p class="text-xs text-kitty-muted mt-0.5">${servings} ${servWord} • ${rec.items.length} ${ingWord} • ${rec.margin}%</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-xl bg-kitty-rose text-white text-xs font-bold shadow-xs shrink-0">
+                  ${formatMoney(sellPrice)}
+                </span>
+              </div>
+              <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-kitty-border/80 text-xs">
+                <span class="text-kitty-muted">${escapeHtml(t('costPerMealShort'))} <strong class="text-kitty-plum">${formatMoney(mealCost)}</strong></span>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="window.kittysLab.loadSavedRecipe('${rec.id}')"
+                    class="px-3 py-1 rounded-lg bg-white hover:bg-kitty-plum text-kitty-plum hover:text-white font-bold border border-kitty-border transition cursor-pointer">
+                    ${escapeHtml(t('openBtn'))}
+                  </button>
+                  <button type="button" onclick="window.kittysLab.deleteSavedRecipe('${rec.id}')"
+                    class="px-2 py-1 rounded-lg text-kitty-muted hover:text-red-600 transition cursor-pointer">
+                    ${escapeHtml(t('deleteBtn'))}
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Live preview in Add/Edit Ingredient Modal
+      function updateIngredientFormPreview() {
+        const weight = parseFloat(document.getElementById('ing-weight').value);
+        const unit = document.getElementById('ing-unit').value;
+        const price = parseFloat(document.getElementById('ing-price').value);
+        const previewEl = document.getElementById('live-unit-cost-preview');
+
+        if (weight > 0 && price >= 0) {
+          const info = getUnitCostInfo({ weight, unit, price });
+          previewEl.textContent = info.displayLabel;
+        } else {
+          previewEl.textContent = '—';
+        }
+      }
+
+      // Open & Close Add/Edit Ingredient Modal
+      function openIngredientModal(editIng = null) {
+        const modal = document.getElementById('ingredient-modal');
+        const form = document.getElementById('ingredient-form');
+        form.reset();
+
+        if (editIng) {
+          document.getElementById('ing-modal-title').textContent = t('ingModalEditTitle');
+          document.getElementById('edit-ingredient-id').value = editIng.id;
+          document.getElementById('ing-name').value = editIng.name;
+          document.getElementById('ing-price').value = editIng.price;
+          document.getElementById('ing-weight').value = editIng.weight;
+          document.getElementById('ing-unit').value = editIng.unit;
+          document.getElementById('save-ing-btn').textContent = t('updateIngBtn');
+        } else {
+          document.getElementById('ing-modal-title').textContent = t('ingModalAddTitle');
+          document.getElementById('edit-ingredient-id').value = '';
+          document.getElementById('ing-unit').value = 'g';
+          document.getElementById('save-ing-btn').textContent = t('saveIngBtn');
+        }
+
+        updateIngredientFormPreview();
+        modal.classList.remove('hidden');
+        setTimeout(() => document.getElementById('ing-name').focus(), 40);
+      }
+
+      function closeIngredientModal() {
+        document.getElementById('ingredient-modal').classList.add('hidden');
+        document.getElementById('ingredient-form').reset();
+        document.getElementById('edit-ingredient-id').value = '';
+      }
+
+      // Escape HTML helper to prevent injection
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Public API for inline button handlers
+      window.kittysLab = {
+        openAddModal() {
+          openIngredientModal(null);
+        },
+
+        editIngredient(id) {
+          const ing = state.pantry.find(p => p.id === id);
+          if (!ing) return;
+          openIngredientModal(ing);
+        },
+
+        deleteIngredient(id) {
+          state.pantry = state.pantry.filter(p => p.id !== id);
+          saveState();
+          renderPantry();
+          renderRecipeAndPricing();
+          renderSavedRecipes();
+          showToast(t('toastRemovedIng'));
+        },
+
+        quickAddToRecipe(id) {
+          const selectEl = document.getElementById('recipe-ing-select');
+          selectEl.value = id;
+          updateRecipeUnitOptions(id);
+          switchMobileTab('recipe');
+          const amtInput = document.getElementById('recipe-ing-amount');
+          amtInput.focus();
+          showToast(t('toastSelectedIng'));
+        },
+
+        removeRecipeItem(index) {
+          state.currentRecipe.items.splice(index, 1);
+          saveState();
+          renderRecipeAndPricing();
+        },
+
+        loadSavedRecipe(id) {
+          const found = state.savedRecipes.find(r => r.id === id);
+          if (!found) return;
+          state.currentRecipe = JSON.parse(JSON.stringify(found));
+          saveState();
+          renderRecipeAndPricing();
+          closeMenuDrawer();
+          switchMobileTab('recipe');
+          showToast(t('toastLoadedRecipe', found.name || t('untitledMeal')));
+        },
+
+        deleteSavedRecipe(id) {
+          state.savedRecipes = state.savedRecipes.filter(r => r.id !== id);
+          saveState();
+          renderSavedRecipes();
+          showToast(t('toastRemovedMenu'));
+        }
+      };
+
+      // Mobile Tab Switching
+      function switchMobileTab(tabName) {
+        const pantryPanel = document.getElementById('panel-pantry');
+        const recipePanel = document.getElementById('panel-recipe');
+        const btns = document.querySelectorAll('.mobile-tab-btn');
+
+        btns.forEach(btn => {
+          if (btn.dataset.mobileTab === tabName) {
+            btn.className = 'mobile-tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-kitty-rose text-white transition';
+          } else {
+            btn.className = 'mobile-tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-kitty-bg text-kitty-muted transition';
+          }
+        });
+
+        if (window.innerWidth < 1024) {
+          if (tabName === 'pantry') {
+            pantryPanel.classList.remove('hidden');
+            recipePanel.classList.add('hidden');
+          } else {
+            pantryPanel.classList.add('hidden');
+            recipePanel.classList.remove('hidden');
+          }
+        }
+      }
+
+      // Drawer & Modal Controls
+      function openMenuDrawer() {
+        renderSavedRecipes();
+        document.getElementById('menu-drawer-backdrop').classList.remove('hidden');
+        requestAnimationFrame(() => {
+          document.getElementById('menu-drawer').classList.remove('translate-x-full');
+        });
+      }
+
+      function closeMenuDrawer() {
+        document.getElementById('menu-drawer').classList.add('translate-x-full');
+        setTimeout(() => {
+          document.getElementById('menu-drawer-backdrop').classList.add('hidden');
+        }, 280);
+      }
+
+      // Bind Event Listeners
+      function bindEvents() {
+        // Language switcher (EN | RO)
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nextLang = btn.dataset.langBtn;
+            if (nextLang && nextLang !== state.lang) {
+              state.lang = nextLang;
+              saveState();
+              applyLanguage();
+              renderPantry();
+              renderRecipeAndPricing();
+              renderSavedRecipes();
+              updateIngredientFormPreview();
+            }
+          });
+        });
+
+        // Open Add Ingredient Modal button
+        document.getElementById('open-add-ing-modal-btn').addEventListener('click', () => {
+          openIngredientModal(null);
+        });
+
+        // Close Add Ingredient Modal buttons & backdrop
+        document.getElementById('close-ing-modal-btn').addEventListener('click', closeIngredientModal);
+        document.getElementById('cancel-ing-modal-btn').addEventListener('click', closeIngredientModal);
+        document.getElementById('ingredient-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'ingredient-modal') closeIngredientModal();
+        });
+
+        // Ingredient Form Live Preview
+        ['ing-weight', 'ing-unit', 'ing-price'].forEach(id => {
+          document.getElementById(id).addEventListener('input', updateIngredientFormPreview);
+        });
+
+        // Submit Add/Edit Ingredient Modal Form
+        document.getElementById('ingredient-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('edit-ingredient-id').value;
+          const name = document.getElementById('ing-name').value.trim();
+          const weight = parseFloat(document.getElementById('ing-weight').value);
+          const unit = document.getElementById('ing-unit').value;
+          const price = parseFloat(document.getElementById('ing-price').value);
+
+          if (!name || !(weight > 0) || !(price >= 0)) {
+            showToast(t('toastInvalidIng'), 'error');
+            return;
+          }
+
+          if (editId) {
+            const idx = state.pantry.findIndex(p => p.id === editId);
+            if (idx !== -1) {
+              state.pantry[idx] = { id: editId, name, weight, unit, price };
+              showToast(t('toastUpdatedIng', name));
+            }
+          } else {
+            const newIng = {
+              id: 'ing-' + Date.now(),
+              name,
+              weight,
+              unit,
+              price
+            };
+            state.pantry.unshift(newIng);
+            showToast(t('toastAddedIng', name));
+          }
+
+          closeIngredientModal();
+          saveState();
+          renderPantry();
+          renderRecipeAndPricing();
+          renderSavedRecipes();
+        });
+
+        // Pantry search
+        document.getElementById('pantry-search').addEventListener('input', renderPantry);
+
+        // Recipe ingredient selector change -> update compatible units
+        document.getElementById('recipe-ing-select').addEventListener('change', (e) => {
+          updateRecipeUnitOptions(e.target.value);
+        });
+
+        // Add ingredient to recipe
+        document.getElementById('add-to-recipe-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const ingredientId = document.getElementById('recipe-ing-select').value;
+          const amount = parseFloat(document.getElementById('recipe-ing-amount').value);
+          const unit = document.getElementById('recipe-ing-unit').value;
+
+          if (!ingredientId || !(amount > 0)) {
+            showToast(t('toastSelectIngFirst'), 'error');
+            return;
+          }
+
+          const existing = state.currentRecipe.items.find(
+            item => item.ingredientId === ingredientId && item.unit === unit
+          );
+          if (existing) {
+            existing.amount = Number((existing.amount + amount).toFixed(4));
+          } else {
+            state.currentRecipe.items.push({ ingredientId, amount, unit });
+          }
+
+          document.getElementById('recipe-ing-amount').value = '';
+          saveState();
+          renderRecipeAndPricing();
+        });
+
+        // Recipe metadata inputs
+        document.getElementById('recipe-name').addEventListener('input', (e) => {
+          state.currentRecipe.name = e.target.value;
+          saveState();
+        });
+        document.getElementById('recipe-servings').addEventListener('input', (e) => {
+          state.currentRecipe.servings = Math.max(1, parseInt(e.target.value, 10) || 1);
+          saveState();
+          renderRecipeAndPricing();
+        });
+        document.getElementById('recipe-packaging').addEventListener('input', (e) => {
+          state.currentRecipe.packaging = Math.max(0, parseFloat(e.target.value) || 0);
+          saveState();
+          renderRecipeAndPricing();
+        });
+
+        // Profit Margin Slider & Presets
+        document.getElementById('margin-slider').addEventListener('input', (e) => {
+          state.currentRecipe.margin = Number(e.target.value);
+          saveState();
+          renderRecipeAndPricing();
+        });
+
+        document.querySelectorAll('.margin-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.currentRecipe.margin = Number(btn.dataset.margin);
+            saveState();
+            renderRecipeAndPricing();
+          });
+        });
+
+        // Clear / New Recipe
+        document.getElementById('new-recipe-btn').addEventListener('click', () => {
+          state.currentRecipe = createEmptyRecipe(state.lang);
+          saveState();
+          renderRecipeAndPricing();
+          showToast(t('toastBlankRecipe'));
+        });
+
+        // Save Recipe to Menu
+        document.getElementById('save-recipe-btn').addEventListener('click', () => {
+          const title = state.currentRecipe.name.trim() || t('untitledMeal');
+          state.currentRecipe.name = title;
+
+          const existingIdx = state.savedRecipes.findIndex(r => r.id === state.currentRecipe.id);
+          const copy = JSON.parse(JSON.stringify(state.currentRecipe));
+
+          if (existingIdx !== -1) {
+            state.savedRecipes[existingIdx] = copy;
+          } else {
+            copy.id = 'rec-' + Date.now();
+            state.currentRecipe.id = copy.id;
+            state.savedRecipes.unshift(copy);
+          }
+
+          saveState();
+          renderSavedRecipes();
+          showToast(t('toastSavedMenu', title));
+        });
+
+        // Mobile tabs
+        document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchMobileTab(btn.dataset.mobileTab));
+        });
+
+        // Drawer open/close
+        document.getElementById('open-menu-btn').addEventListener('click', openMenuDrawer);
+        document.getElementById('close-menu-btn').addEventListener('click', closeMenuDrawer);
+        document.getElementById('menu-drawer-backdrop').addEventListener('click', closeMenuDrawer);
+
+        // Backup Modal open/close
+        const backupModal = document.getElementById('backup-modal');
+        document.getElementById('open-backup-btn').addEventListener('click', () => {
+          backupModal.classList.remove('hidden');
+        });
+        document.getElementById('close-backup-btn').addEventListener('click', () => {
+          backupModal.classList.add('hidden');
+        });
+        backupModal.addEventListener('click', (e) => {
+          if (e.target === backupModal) backupModal.classList.add('hidden');
+        });
+
+        // Export JSON
+        document.getElementById('export-json-btn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `kittys-lab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast(t('toastExported'));
+        });
+
+        // Import JSON
+        document.getElementById('import-json-input').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const imported = JSON.parse(ev.target.result);
+              if (Array.isArray(imported.pantry)) {
+                state.lang = imported.lang === 'ro' ? 'ro' : state.lang;
+                state.pantry = imported.pantry;
+                state.currentRecipe = imported.currentRecipe || createEmptyRecipe(state.lang);
+                state.savedRecipes = Array.isArray(imported.savedRecipes) ? imported.savedRecipes : [];
+                saveState();
+                applyLanguage();
+                renderPantry();
+                renderRecipeAndPricing();
+                renderSavedRecipes();
+                backupModal.classList.add('hidden');
+                showToast(t('toastImported'));
+              } else {
+                showToast(t('toastInvalidFile'), 'error');
+              }
+            } catch (err) {
+              showToast(t('toastReadError'), 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Clear All Data (Resets back to completely empty state)
+        document.getElementById('clear-all-btn').addEventListener('click', () => {
+          state.pantry = [];
+          state.currentRecipe = createEmptyRecipe(state.lang);
+          state.savedRecipes = [];
+          saveState();
+          renderPantry();
+          renderRecipeAndPricing();
+          renderSavedRecipes();
+          backupModal.classList.add('hidden');
+          showToast(t('toastClearedAll'));
+        });
+
+        // Keep layout responsive on resize
+        window.addEventListener('resize', () => {
+          const pantryPanel = document.getElementById('panel-pantry');
+          const recipePanel = document.getElementById('panel-recipe');
+          if (window.innerWidth >= 1024) {
+            pantryPanel.classList.remove('hidden');
+            recipePanel.classList.remove('hidden');
+          }
+        });
+
+        // Easter Egg: 3D Flip "Kitty's Lab" -> "Darys te iubeste<3" for 3 seconds
+        const flipCard = document.getElementById('kitty-flip-card');
+        const titleWrapper = document.getElementById('kitty-title-wrapper');
+        let flipResetTimer = null;
+
+        function spawnTitleSparkles() {
+          const icons = ['💗', '✨', '🌸', '💕'];
+          const offsets = [
+            { tx: '-16px', ty: '-22px' },
+            { tx: '12px', ty: '-26px' },
+            { tx: '38px', ty: '-18px' },
+            { tx: '-6px', ty: '20px' },
+            { tx: '28px', ty: '22px' }
+          ];
+          offsets.forEach((pos, idx) => {
+            const p = document.createElement('span');
+            p.className = 'kitty-sparkle-particle';
+            p.textContent = icons[idx % icons.length];
+            p.style.left = `${20 + idx * 14}%`;
+            p.style.top = '40%';
+            p.style.setProperty('--tx', pos.tx);
+            p.style.setProperty('--ty', pos.ty);
+            titleWrapper.appendChild(p);
+            setTimeout(() => p.remove(), 1450);
+          });
+        }
+
+        function triggerTitleEasterEgg() {
+          if (!flipCard) return;
+          const alreadyFlipped = flipCard.classList.contains('is-flipped');
+          flipCard.classList.add('is-flipped');
+          if (!alreadyFlipped) {
+            spawnTitleSparkles();
+          }
+          clearTimeout(flipResetTimer);
+          flipResetTimer = setTimeout(() => {
+            flipCard.classList.remove('is-flipped');
+          }, 3000);
+        }
+
+        if (flipCard) {
+          flipCard.addEventListener('click', triggerTitleEasterEgg);
+          flipCard.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              triggerTitleEasterEgg();
+            }
+          });
+        }
+      }
+
+      // Initialize App
+      loadState();
+      applyLanguage();
+      renderPantry();
+      renderRecipeAndPricing();
+      renderSavedRecipes();
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
